@@ -15,11 +15,12 @@ matches, or with `/entry-skill`. It also installs the per-prompt hook below.
 | `agentic-setup` | manual `/agentic-setup` | new project setup → asks, then offers `project-refine` |
 | `project-refine` | manual `/project-refine` | removes md/skill duplicates → runs this skill's steps |
 | `task-log-manage` | auto | tasks, logs, md files (single source of those rules) |
-| `laravel-split-monorepo` | manual | monorepo layout, ports, env, storage → points to the 4 below |
+| `laravel-split-monorepo` | manual | monorepo layout, ports, env, storage, frontend mode, PM2 → points to the 5 below |
 | `laravel-spatie-permission` | auto | roles/permissions, new admin feature |
 | `laravel-jwt-refresh-auth` | auto | API login, tokens, frontend client |
 | `laravel-staff-activity-log` | auto | staff/system activity log (uses Gate from spatie skill) |
 | `nextjs-static-i18n-theme` | auto | languages, theme, X-Locale |
+| `nextjs-page-standard` | auto | every Next.js page/form: static export or server mode, title + meta (site name + tagline default, dynamic per page), API forms, speed rules |
 | `security-check` | manual `/security-check` | security audit; report only, fixes only with `fix` (uses the spatie, jwt and activity-log skills as references) |
 
 Order for a new project: `/agentic-setup` (it calls `laravel-split-monorepo` and the feature skills for a

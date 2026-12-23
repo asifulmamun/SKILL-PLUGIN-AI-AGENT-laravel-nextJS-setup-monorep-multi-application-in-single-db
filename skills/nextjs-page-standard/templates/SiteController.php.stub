@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
+
+// GET /api/v1/site: public site name + tagline for the frontend's titles.
+// Reads the project's settings (adapt the two lines to its SettingsService/JSON), cached 10 minutes;
+// clear the `site_info` cache key when an admin saves these settings.
+class SiteController extends Controller
+{
+    public function __invoke(): JsonResponse
+    {
+        $site = Cache::remember('site_info', 600, fn () => [
+            'name' => (string) (settings('site_name') ?? config('app.name')),
+            'tagline' => (string) (settings('site_tagline') ?? ''),
+        ]);
+
+        return response()->json($site)->setPublic()->setMaxAge(300);
+    }
+}
+// routes/api.php: Route::get('site', SiteController::class)->middleware('throttle:global');

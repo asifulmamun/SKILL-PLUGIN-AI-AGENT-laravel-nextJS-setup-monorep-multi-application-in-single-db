@@ -1,10 +1,10 @@
 ---
 name: laravel-split-monorepo
-description: Set up or restructure a pnpm monorepo of 1..N Laravel apps and Next.js static frontends on one database (ports, LAN, env, storage, docs). Project start or new app only.
+description: Set up or restructure a pnpm monorepo of 1..N Laravel apps and Next.js frontends (static export or server) on one database (ports, LAN, env, storage, PM2, docs). Project start or new app only.
 disable-model-invocation: true
 ---
 
-# Laravel split monorepo (1..N Laravel apps + 1..N static frontends, one database)
+# Laravel split monorepo (1..N Laravel apps + 1..N Next.js frontends, one database)
 
 Architecture blueprint. Each product's own logic (tables, features, flows) is **not** part of this
 skill: decide it per project with the user.
@@ -24,6 +24,19 @@ skill: decide it per project with the user.
 `App\Models\User` (Laravel 13 lists fillable in `#[Fillable([...])]`: add `status` there).
 `tests/TestCase.php` = the spatie `AdminTestCase.php.stub` (already has the `withToken()` fix).
 Drop the `portal` block from `config/permissions.php` and from `protected_roles`.
+
+**Ask in the same message (setup questions):**
+1. Layout: Single, Split or Multi (above).
+2. Each Next.js frontend: **static export** (Cloudflare Pages / any static host, no Node server,
+   per-record titles only on the client) or **server build** (`next start` on a VPS/Node host,
+   full SEO with `generateMetadata`)? Default `export` when they don't choose. Explain the trade-off
+   in two lines (table in `nextjs-page-standard`).
+3. Hosting for each Laravel app (cPanel/shared, VPS nginx + php-fpm, other) and for each frontend.
+4. **PM2:** needed? Yes when a frontend is `server`, or Laravel queue workers / scheduler should run
+   as long-lived processes on a VPS; no on Cloudflare Pages / cPanel-only setups (cron
+   `schedule:run` instead). Production ports if they differ from dev (`prodPort`).
+5. Site name and tagline (default `<title>` and description), production domain(s).
+Record every answer in AGENTS.md (app table: mode, host, PM2, ports) and README (section 7c).
 
 Start Single when unsure; moving to Split later means: create `packages/core`, move shared models
 and services there, split routes into a new app, keep migrations where they are.
@@ -64,7 +77,7 @@ no-flash theme).
 ├── app/                    Laravel: API only (/api/v1), JWT for end users; NO migrations folder; NO Spatie
 ├── portal/                 optional Laravel Blade app for a second account type (own guard, own port,
 │                           own vendor, NO migrations); one folder per portal
-├── frontend/               Next.js static export (output: "export"), CSR only, Tailwind, light + dark
+├── frontend/               Next.js: static export (default) or server build, Tailwind, light + dark
 └── shared-storage/         local uploads shared by both Laravel apps (git-ignored)
 ```
 
@@ -95,7 +108,9 @@ Copy `templates/root/*` (rename `gitignore.txt` → `.gitignore`, drop `.stub`, 
 
 - `package.json > devServers.apps` is the only place for ports, one entry per app key:
   `"frontend": { "kind": "next", "port": 3000, "api": "app" }`, `"app": { "kind": "laravel", "port": 8000 }`,
-  `"admin": { "kind": "laravel", "port": 8001, "vitePort": 5173 }`. A portal or second frontend is one
+  `"admin": { "kind": "laravel", "port": 8001, "vitePort": 5173 }`. Optional keys: `"mode": "export" | "server"`
+  (next), `"prodPort"`, `"path"` (folder when it differs from the key), `"queue": true`,
+  `"scheduler": true`, `"instances"` (read by `ecosystem.config.cjs`, section 7c). A portal or second frontend is one
   more entry (`"portal": { "kind": "laravel", "port": 8002, "vitePort": 5174 }`) plus its `dev:<key>`,
   `build:<key>`, `test:php` and `pnpm-workspace.yaml` lines. `scripts/*.mjs` need no edit.
 - `scripts/run.mjs <key> <cmd>` runs that app's OWN script with env from `scripts/config.mjs`:
@@ -146,9 +161,11 @@ Copy `templates/root/*` (rename `gitignore.txt` → `.gitignore`, drop `.stub`, 
 - Everything binds `0.0.0.0`; `scripts/dev-urls.mjs` prints localhost and LAN URLs.
 - Frontend API URL at runtime (`templates/frontend/api-url.ts`): empty `NEXT_PUBLIC_API_URL` → same
   host as the page + `NEXT_PUBLIC_API_PORT`. Production sets the full URL.
-- `next.config.ts` (`templates/frontend/next.config.ts`): `output: "export"`, `trailingSlash: true`,
-  `images.unoptimized`, `allowedDevOrigins` = detected LAN IPs (+ `DEV_ALLOWED_ORIGINS`),
-  `agentRules: false`, `experimental.agentUpgrade: false`.
+- `next.config.ts` (`templates/frontend/next.config.ts`): set `FRONTEND_MODE` from the setup answer.
+  `export` -> `output: "export"`, `images.unoptimized`; `server` -> normal build with AVIF/WebP
+  images. Both: `trailingSlash: true`, `poweredByHeader: false`, `optimizePackageImports`,
+  `allowedDevOrigins` = detected LAN IPs (+ `DEV_ALLOWED_ORIGINS`), `agentRules: false`,
+  `experimental.agentUpgrade: false`.
 - API CORS (`templates/app/cors.php.stub`): `FRONTEND_URL` list + private-network regex behind
   `CORS_ALLOW_PRIVATE_NETWORK=true` (dev only).
 - Admin Vite (`templates/admin/vite.config.js`): host `0.0.0.0`, `strictPort`, port `VITE_PORT`,
@@ -226,17 +243,44 @@ switches to live with no code change. Tests use `Storage::fake()`.
   `DB::transaction`, locks the balance row with `lockForUpdate()`, writes a ledger row and the new
   balance together, and keeps amounts as integers in minor units. No controller touches a balance.
 
-## 7. Frontend for Cloudflare Pages
+## 7. Frontend: static export or server build
 
-- Static export only: no server actions, route handlers or `generateStaticParams` for user data;
-  dynamic records use query strings (`/item/?id=…`); pages using `useSearchParams` need `<Suspense>`.
+Every page and form follows `nextjs-page-standard` (titles/meta with site name + tagline, API forms,
+speed rules); put its templates in at setup: `src/lib/site.ts`, `site-provider.tsx`,
+`use-page-meta.ts`, `use-api-form.ts`, the root layout metadata, and Laravel `GET /api/v1/site`.
+Frontend `.env.example`: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_NAME`, `NEXT_PUBLIC_SITE_TAGLINE`,
+`NEXT_PUBLIC_SITE_URL`.
+
+- **`export` (Cloudflare Pages / static host):** no server actions, route handlers or
+  `generateStaticParams` for user data; dynamic records use query strings (`/item/?id=…`); pages
+  using `useSearchParams` need `<Suspense>`.
+- **`server` (Node + PM2):** dynamic routes with `generateMetadata` and `fetch(..., { next: { revalidate } })`;
+  root scripts `start:frontend` (`node scripts/run.mjs frontend pnpm --filter <project>-frontend run start`)
+  and the PM2 scripts in 7c; set `"mode": "server"` on that app in `devServers.apps`. Behind nginx:
+  `proxy_pass http://127.0.0.1:<prodPort>` with `X-Forwarded-*` headers.
 - Client data layer: fetch wrapper with JWT + single-flight refresh; client-side auth guard.
 - Light/dark and languages: skill `nextjs-static-i18n-theme` (cookie language, no `/en` URLs).
 - Several frontends: one workspace package each (`<project>-<key>`), own port key, own
   `NEXT_PUBLIC_API_URL`/`NEXT_PUBLIC_API_PORT` pointing at its API app, own Pages project; add each
   origin to that API's `FRONTEND_URL` list.
-- Pages settings: build command `pnpm install && pnpm build:frontend`, output dir `frontend/out`,
-  env `NEXT_PUBLIC_API_URL=https://api.<domain>/api/v1`.
+- Pages settings (`export`): build command `pnpm install && pnpm build:frontend`, output dir
+  `frontend/out`, env `NEXT_PUBLIC_API_URL=https://api.<domain>/api/v1` + the `NEXT_PUBLIC_SITE_*` keys.
+
+## 7c. PM2 (only when the user said yes)
+
+- Copy `templates/root/ecosystem.config.cjs` to the root. It builds the process list from
+  `devServers.apps`: `next start` for frontends with `"mode": "server"` on `prodPort ?? port`, and
+  `queue:work` / `schedule:work` for Laravel apps with `"queue": true` / `"scheduler": true`.
+  Laravel's HTTP side stays on php-fpm/Apache/LiteSpeed, never PM2.
+- Root scripts: `"pm2:start": "pm2 start ecosystem.config.cjs --env production"`,
+  `"pm2:reload": "pm2 reload ecosystem.config.cjs --env production"`, `"pm2:stop": "pm2 stop ecosystem.config.cjs"`,
+  `"pm2:logs": "pm2 logs"`. PM2 is installed on the server (`npm i -g pm2`), not as a dependency;
+  give the command, don't run it.
+- README "Deploy" section (agentic-setup writes it): per app its host, mode, port, build command,
+  `.env` keys to set, then `pnpm build && pnpm pm2:start`, `pm2 save && pm2 startup` once, and
+  `pnpm build && pnpm pm2:reload` for each update. Ports in that table come from `devServers.apps`.
+- Check: `node -e "console.log(require('./ecosystem.config.cjs').apps.map(a=>a.name+' '+(a.args||'')))"`
+  lists exactly the processes the user expects.
 
 ## 7b. Root docs that map every app
 

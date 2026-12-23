@@ -30,6 +30,10 @@ Analyze this repository, then create documentation, skills, and task/log trackin
 ## Questions first
 After the inventory, ask every question the code cannot answer (stack choices, role names, ports,
 storage provider, what to keep or merge) in ONE message and wait for the answers before writing.
+For a Next.js frontend always include: static export (Cloudflare Pages / static host) or server
+build (Node), PM2 yes/no (and production ports), site name + tagline, production domains. An
+existing project: read the answer from `next.config.ts` / `ecosystem.config.cjs` first and only
+confirm it.
 
 ## Laravel + Next.js projects: one connected flow with this plugin's skills
 When the repo is (or will be) Laravel apps and/or Next.js frontends, this skill drives the whole
@@ -40,7 +44,8 @@ storage provider, languages, any CDN wanted).
    change only). Manual skills run as `/asifulmamun-laravel-next-setup-monorep-single-db:<name>`.
 2. Feature skills the answers call for: `laravel-spatie-permission` (every Blade app),
    `laravel-jwt-refresh-auth` (API + frontend client), `laravel-staff-activity-log`,
-   `nextjs-static-i18n-theme`.
+   `nextjs-static-i18n-theme`, `nextjs-page-standard` (every Next.js frontend: mode, titles, forms).
+   PM2 when chosen: `laravel-split-monorepo` section 7c.
 3. This skill's phases below (docs, AGENTS.md with the app table and skills table, design system).
 4. `task-log-manage` for Phase 5, then `entry-skill` steps to record which skills load here.
 5. Offer `project-refine` (see the end of this skill).
@@ -100,6 +105,13 @@ Write `docs/project-analysis.md`: stack summary, architecture overview, strength
   - **Missing:** write a new one from real code: title + one-line summary, tech stack (with versions), project structure, prerequisites, install/setup, env setup (`.env.example` keys, no secrets), run/test/lint/build commands (user runs servers), API/usage overview, deployment notes, contributing, license (only if a LICENSE file exists), and an "AI / Agent docs" section.
   - **Exists but thin/disorganized (missing install, run, env, structure, usage, or tests details):** keep all existing user-written content and facts; reorganize into the standard section order above (move, don't delete), fill gaps from the codebase, and fix outdated facts (wrong commands, versions, paths). Show a short before/after section plan first.
   - **Exists and complete:** only add or update the "AI / Agent docs" section linking AGENTS.md and docs/index.md.
+  - **Ports and deploy (Laravel/Next.js projects, every case):** a "Ports" table generated from
+    `package.json > devServers.apps` (app key, folder, dev port, production port, Vite port) and a
+    "Deploy" section per app: host type, frontend mode (static export / server), build command,
+    `.env` keys to fill, and, when PM2 was chosen, `npm i -g pm2`, `pnpm build && pnpm pm2:start`,
+    `pm2 save && pm2 startup` once, `pnpm build && pnpm pm2:reload` per update, `pnpm pm2:logs`
+    (details in `laravel-split-monorepo` 7c). Static export: the Cloudflare Pages settings instead.
+    Update this section whenever ports or hosting change.
   - Never invent badges, URLs, screenshots, or commands; cite real files. For non-code repos (notes, PDFs, coursework), describe the actual folder layout and contents instead of a stack.
 
 ## Phase 4 - Skills (`.claude/skills/<name>/SKILL.md`)
@@ -115,6 +127,11 @@ Each skill: frontmatter (`name`, `description` saying WHEN to use it), then conc
   reuse existing task/log files and formats; replace task/log rules written in AGENTS.md, CLAUDE.md,
   README or docs with one pointer line (show the user first); never delete entries.
 - `commit` - produce commit message only, never commit.
+- `frontend-pages` - for every Next.js frontend, from the mode asked at setup: copy
+  `nextjs-page-standard/templates/project-skill.export.md` (static export: query-string records,
+  client titles) or `project-skill.server.md` (server: dynamic paths, `generateMetadata`, PM2) to
+  `.claude/skills/frontend-pages/SKILL.md`, fill project name, folder, host and port, and add it to
+  the AGENTS.md skills table. Several frontends: one per frontend (`frontend-pages-<key>`).
 
 ## Phase 5 - Tasks and logs
 - First run the `task-log-manage` check: if task/log files already exist, keep their scheme and

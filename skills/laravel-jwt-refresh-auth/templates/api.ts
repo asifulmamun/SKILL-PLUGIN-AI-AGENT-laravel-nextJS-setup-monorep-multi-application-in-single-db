@@ -18,6 +18,8 @@ export class ApiError extends Error {
     public status: number,
     public code?: string,
     public errors: Record<string, string[]> = {},
+    /** Seconds to wait after a 429 (security-check throttle response). */
+    public retryAfter?: number,
   ) {
     super(message);
   }
@@ -116,7 +118,8 @@ export async function api<T>(path: string, opts: RequestOptions = {}, retried = 
 
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    throw new ApiError(data?.message ?? "Something went wrong", res.status, data?.code, data?.errors ?? {});
+    const retry = Number(data?.retry_after ?? res.headers.get("Retry-After")) || undefined;
+    throw new ApiError(data?.message ?? "Something went wrong", res.status, data?.code, data?.errors ?? {}, retry);
   }
   return data as T;
 }
