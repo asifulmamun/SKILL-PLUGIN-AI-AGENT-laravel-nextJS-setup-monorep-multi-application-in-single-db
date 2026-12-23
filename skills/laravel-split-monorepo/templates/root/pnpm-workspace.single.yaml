@@ -1,0 +1,9 @@
+# pnpm workspace: each app keeps its own package.json; the root only orchestrates.
+# List every app that has a package.json (Next.js frontends and Laravel apps with Vite).
+packages:
+  - frontend
+  - app
+# create-next-app writes its own frontend/pnpm-workspace.yaml: delete it and keep its settings here.
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver

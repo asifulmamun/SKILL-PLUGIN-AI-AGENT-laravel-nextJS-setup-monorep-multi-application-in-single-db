@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * Reads config/permissions.php: every permission name per guard and the
+ * default set of each built-in role. No database access here.
+ */
+final class PermissionMatrix
+{
+    /** @return list<string> guard names */
+    public static function guards(): array
+    {
+        return array_keys(config('permissions.guards'));
+    }
+
+    /** @return list<string> e.g. ["users.view", ...] */
+    public static function all(string $guard): array
+    {
+        $names = [];
+        foreach (config("permissions.guards.{$guard}.features", []) as $feature => $abilities) {
+            foreach ($abilities as $ability) {
+                $names[] = "{$feature}.{$ability}";
+            }
+        }
+
+        return $names;
+    }
+
+    /** @return array<string, list<string>> feature => permission names (for the role editor) */
+    public static function grouped(string $guard): array
+    {
+        $out = [];
+        foreach (config("permissions.guards.{$guard}.features", []) as $feature => $abilities) {
+            $out[$feature] = array_map(fn ($a) => "{$feature}.{$a}", $abilities);
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, list<string>> built-in role => its rule */
+    public static function defaultRoles(string $guard): array
+    {
+        return config("permissions.guards.{$guard}.roles", []);
+    }
+
+    /**
+     * Expand a role rule: "*" = all, "feature.*" = a whole feature,
+     * a leading "!" removes names. Rules apply in order.
+     *
+     * @return list<string>
+     */
+    public static function expand(string $guard, array $rule): array
+    {
+        $all = self::all($guard);
+        $selected = [];
+        foreach ($rule as $pattern) {
+            $remove = str_starts_with($pattern, '!');
+            $matches = array_filter($all, fn ($name) => fnmatch(ltrim($pattern, '!'), $name));
+            $selected = $remove ? array_diff($selected, $matches) : array_unique([...$selected, ...$matches]);
+        }
+
+        return array_values($selected);
+    }
+
+    public static function isProtected(string $role): bool
+    {
+        return in_array($role, config('permissions.protected_roles', []), true);
+    }
+
+    public static function isSystemAdmin(?string $email): bool
+    {
+        $system = config('permissions.system_admin_email');
+
+        return $system && $email && strcasecmp($system, $email) === 0;
+    }
+}

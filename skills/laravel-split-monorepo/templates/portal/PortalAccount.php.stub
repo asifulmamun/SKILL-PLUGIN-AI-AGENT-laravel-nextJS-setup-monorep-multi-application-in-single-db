@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Models;
+
+use {{Vendor}}\Core\Models\PortalAccount as CorePortalAccount;
+use Spatie\Permission\Traits\HasRoles;
+
+/**
+ * Portal login (guard "portal"). The base model lives in packages/core; the
+ * admin app and the portal app both extend it with HasRoles so admins can
+ * assign roles and the portal can check them. Rename "portal" to the real role.
+ */
+class PortalAccount extends CorePortalAccount
+{
+    use HasRoles;
+
+    protected string $guard_name = 'portal';
+}

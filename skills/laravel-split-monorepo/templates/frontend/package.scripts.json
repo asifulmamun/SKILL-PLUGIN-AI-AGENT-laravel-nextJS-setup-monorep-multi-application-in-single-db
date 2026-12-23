@@ -1,0 +1,9 @@
+{
+  "name": "<project>-frontend",
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0",
+    "build": "next build",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,18 @@
+<?php
+
+namespace {{Vendor}}\Core\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/** Hashed JWT refresh tokens (rotated on every refresh). */
+class RefreshToken extends Model
+{
+    protected $table = 'refresh_tokens';
+
+    protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['expires_at' => 'datetime', 'revoked_at' => 'datetime'];
+    }
+}

@@ -1,0 +1,3 @@
+# Local uploads (FILESYSTEM_DISK=local). Keep only this file in git.
+*
+!.gitignore

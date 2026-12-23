@@ -1,0 +1,36 @@
+<?php
+
+namespace Tests;
+
+use App\Models\Admin;
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Artisan;
+
+/**
+ * Admin app base test case: sync permissions from config and act as staff with given roles.
+ * Single layout (admin + JWT API in one app): withToken() below lets one test use two tokens.
+ */
+abstract class TestCase extends BaseTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    protected function staff(array $roles = [], string $email = 'staff@example.com'): Admin
+    {
+        Artisan::call('permissions:sync');
+        $admin = Admin::query()->create(['name' => 'Staff', 'email' => $email, 'password' => 'secret-password', 'is_active' => true]);
+        $admin->syncRoles($roles);
+
+        return $admin;
+    }
+
+    public function withToken(string $token, string $type = 'Bearer')
+    {
+        $this->app['auth']->forgetGuards();
+
+        return parent::withToken($token, $type);
+    }
+}

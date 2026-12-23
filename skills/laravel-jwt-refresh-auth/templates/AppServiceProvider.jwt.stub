@@ -1,0 +1,20 @@
+// API app AppServiceProvider::boot(). config/auth.php: 'api' => ['driver' => 'jwt', 'provider' => 'users'],
+// and 'defaults.guard' => 'api'. Routes use ->middleware('auth:api').
+use App\Services\JwtService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use {{Vendor}}\Core\Models\User;
+
+Auth::viaRequest('jwt', function (Request $request) {
+    $token = $request->bearerToken();
+    $claims = $token ? app(JwtService::class)->decode($token) : null;
+    $user = $claims ? User::query()->find((int) $claims['sub']) : null;
+
+    return $user?->isActive() ? $user : null;
+});
+
+// login/register/refresh/logout go under throttle:auth.
+RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(10)->by($r->ip()));
+RateLimiter::for('api', fn (Request $r) => Limit::perMinute(120)->by($r->user()?->id ?: $r->ip()));

@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+// Adds standard security headers to every response. Values come from config/security.php.
+// Headers already set by a controller or the web server are left as they are.
+class SecurityHeaders
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = $next($request);
+        $headers = $response->headers;
+
+        $defaults = [
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Frame-Options' => 'SAMEORIGIN',
+            'Referrer-Policy' => 'strict-origin-when-cross-origin',
+            'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=(self)',
+            'Cross-Origin-Opener-Policy' => 'same-origin-allow-popups',
+        ];
+
+        foreach ($defaults as $name => $value) {
+            if (! $headers->has($name)) {
+                $headers->set($name, $value);
+            }
+        }
+
+        // HSTS only over HTTPS in production, so local http and staging without TLS keep working.
+        if ($request->isSecure() && app()->isProduction() && ! $headers->has('Strict-Transport-Security')) {
+            $headers->set('Strict-Transport-Security', 'max-age='.config('security.headers.hsts_max_age').'; includeSubDomains');
+        }
+
+        $mode = config('security.headers.csp_mode');
+        $policy = config('security.headers.csp');
+        if ($policy && $mode === 'enforce') {
+            $headers->set('Content-Security-Policy', $policy);
+        } elseif ($policy && $mode === 'report-only') {
+            $headers->set('Content-Security-Policy-Report-Only', $policy);
+        }
+
+        $headers->remove('X-Powered-By');
+
+        return $response;
+    }
+}

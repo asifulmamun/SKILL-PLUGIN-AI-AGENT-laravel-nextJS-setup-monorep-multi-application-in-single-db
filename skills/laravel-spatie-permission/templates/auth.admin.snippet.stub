@@ -1,0 +1,13 @@
+// config/auth.php of the admin (staff) app. Add one guard + provider per portal too
+// (Spatie needs them to manage portal roles; nobody logs in to admin with them).
+'defaults' => ['guard' => env('AUTH_GUARD', 'admin'), 'passwords' => 'users'],
+
+'guards' => [
+    'admin' => ['driver' => 'session', 'provider' => 'admins'],
+    // 'portal' => ['driver' => 'session', 'provider' => 'portal_accounts'],
+],
+
+'providers' => [
+    'admins' => ['driver' => 'eloquent', 'model' => App\Models\Admin::class],
+    // 'portal_accounts' => ['driver' => 'eloquent', 'model' => App\Models\PortalAccount::class],
+],

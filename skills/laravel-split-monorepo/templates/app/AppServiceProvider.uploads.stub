@@ -1,0 +1,11 @@
+// boot() of every Laravel app that builds file links (API: signed route; admin: its own
+// login-protected /files/{path} route instead of 'files.show').
+use {{Vendor}}\Core\Services\Uploads;
+use Illuminate\Support\Facades\URL;
+
+Uploads::resolveLocalUrlsUsing(fn (string $path, bool $permanent, int $minutes) => $permanent
+    ? route('files.show', ['path' => $path])
+    : URL::temporarySignedRoute('files.show', now()->addMinutes($minutes), ['path' => $path]));
+
+// routes/api.php:
+// Route::get('files/{path}', [FileController::class, 'show'])->where('path', '.*')->name('files.show');

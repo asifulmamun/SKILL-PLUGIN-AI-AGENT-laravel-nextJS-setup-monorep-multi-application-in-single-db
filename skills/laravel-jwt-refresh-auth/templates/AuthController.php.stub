@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Services\JwtService;
+use {{Vendor}}\Core\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+/** JWT auth endpoints. Keep login/register/refresh/logout under throttle:auth. */
+class AuthController extends Controller
+{
+    public function __construct(private readonly JwtService $jwt) {}
+
+    public function register(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:190', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+        $user = User::query()->create([...$data, 'email' => strtolower($data['email']), 'status' => 'active']);
+
+        return response()->json($this->jwt->issue($user, $request->userAgent(), $request->ip()), 201);
+    }
+
+    public function login(Request $request)
+    {
+        $data = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
+        $user = User::query()->where('email', strtolower($data['email']))->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            return response()->json(['message' => __('Invalid credentials.'), 'code' => 'invalid_credentials'], 422);
+        }
+        if (! $user->isActive()) {
+            return response()->json(['message' => __('This account is not active.'), 'code' => 'account_inactive'], 403);
+        }
+
+        return response()->json($this->jwt->issue($user, $request->userAgent(), $request->ip()));
+    }
+
+    public function refresh(Request $request)
+    {
+        $data = $request->validate(['refresh_token' => ['required', 'string']]);
+
+        return response()->json($this->jwt->refresh($data['refresh_token'], $request->userAgent(), $request->ip()));
+    }
+
+    public function logout(Request $request)
+    {
+        $data = $request->validate(['refresh_token' => ['required', 'string']]);
+        $this->jwt->revoke($data['refresh_token']);
+
+        return response()->noContent();
+    }
+
+    public function me(Request $request)
+    {
+        return response()->json(['data' => $request->user()->only(['id', 'name', 'email', 'status'])]);
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "asifulmamun-laravel-next-setup-monorep-single-db",
+  "version": "2.9.1",
+  "description": "Laravel + Next.js project setup: agentic setup, project refine, entry skill, task/log management, split monorepo (single or multi app, one DB, local/S3/R2 storage with mock fallback), Spatie permissions, JWT refresh auth, staff activity log, cookie i18n and no-flash theme, manual security check.",
+  "author": {
+    "name": "Al Mamun"
+  },
+  "license": "MIT"
+}

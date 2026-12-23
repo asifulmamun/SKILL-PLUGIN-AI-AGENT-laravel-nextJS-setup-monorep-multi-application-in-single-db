@@ -1,0 +1,31 @@
+<?php
+
+// bootstrap/app.php, inside ->withExceptions(function (Exceptions $exceptions) { ... })
+// use Illuminate\Http\Exceptions\ThrottleRequestsException;
+// use Illuminate\Http\Request;
+//
+// Makes a hit rate limit clear to the user everywhere:
+// - JSON / fetch / API: 429 with {message, retry_after} and the Retry-After header.
+// - Form posts (POST/PUT/PATCH/DELETE from a page): back to the form with the message under
+//   `throttle` and what the user typed (never passwords or codes).
+// - Page visits: resources/views/errors/429.blade.php with a countdown.
+// Text goes through __() so lang/bn.json can translate it.
+
+$exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+    $seconds = max(1, (int) ($e->getHeaders()['Retry-After'] ?? 60));
+    $message = __('Too many requests. Please try again in :seconds seconds.', ['seconds' => $seconds]);
+
+    if ($request->expectsJson() || $request->is('api/*')) {
+        return response()->json(['message' => $message, 'retry_after' => $seconds], 429, $e->getHeaders());
+    }
+
+    $previous = url()->previous();
+    if (! $request->isMethod('GET') && $previous && $previous !== $request->fullUrl()) {
+        return redirect()->to($previous)
+            ->withInput($request->except(['password', 'password_confirmation', 'current_password', 'otp', 'code', '_token']))
+            ->withErrors(['throttle' => $message])
+            ->with('retry_after', $seconds);
+    }
+
+    return response()->view('errors.429', ['message' => $message, 'seconds' => $seconds], 429, $e->getHeaders());
+});

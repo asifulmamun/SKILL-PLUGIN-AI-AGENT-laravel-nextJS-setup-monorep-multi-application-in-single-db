@@ -1,0 +1,20 @@
+<?php
+
+namespace {{Vendor}}\Core\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/** Append-only activity log (staff, users, system, Laravel log records). Written through Support\Activity. */
+class ActivityLog extends Model
+{
+    protected $table = 'activity_logs';
+
+    protected $guarded = ['id'];
+
+    public const UPDATED_AT = null;
+
+    protected function casts(): array
+    {
+        return ['meta' => 'array', 'actor_id' => 'integer', 'created_at' => 'datetime'];
+    }
+}

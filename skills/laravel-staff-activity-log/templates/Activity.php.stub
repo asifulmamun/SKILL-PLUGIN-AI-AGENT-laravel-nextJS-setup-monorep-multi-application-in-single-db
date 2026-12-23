@@ -1,0 +1,79 @@
+<?php
+
+namespace {{Vendor}}\Core\Support;
+
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use {{Vendor}}\Core\Models\ActivityLog;
+
+/**
+ * Writes activity_logs rows. Request context (ip, user agent, url, app) is filled in automatically.
+ * actor: ['type' => 'admin'|'user'|'system', 'id' => ?int, 'label' => ?string]
+ */
+final class Activity
+{
+    public static function log(string $logType, string $action, array $actor, ?string $targetType = null, int|string|null $targetId = null, array $meta = [], ?string $message = null, string $level = 'info'): void
+    {
+        $request = app()->runningInConsole() && ! app()->runningUnitTests() ? null : request();
+
+        ActivityLog::query()->create([
+            'log_type' => $logType,
+            'level' => $level,
+            'actor_type' => $actor['type'] ?? 'system',
+            'actor_id' => $actor['id'] ?? null,
+            'actor_label' => isset($actor['label']) ? Str::limit((string) $actor['label'], 190, '') : null,
+            'action' => Str::limit($action, 80, ''),
+            'target_type' => $targetType,
+            'target_id' => $targetId === null ? null : (string) $targetId,
+            'message' => $message,
+            'meta' => $meta ?: null,
+            'ip' => $request?->ip(),
+            'user_agent' => $request ? Str::limit((string) $request->userAgent(), 250, '') : null,
+            'url' => $request ? Str::limit($request->method().' '.$request->path(), 250, '') : null,
+            'app' => app()->runningInConsole() && ! app()->runningUnitTests() ? 'cli' : (string) config('app.log_app', 'web'),
+            'created_at' => now(),
+        ]);
+    }
+
+    public static function money(string $action, array $actor, ?string $targetType, int|string|null $targetId, array $meta = []): void
+    {
+        self::log('money', $action, $actor, $targetType, $targetId, $meta);
+    }
+
+    private static bool $writingLog = false;
+
+    /** Listener for Illuminate\Log\Events\MessageLogged: stores warning and worse as system logs. */
+    public static function fromLogEvent(\Illuminate\Log\Events\MessageLogged $event): void
+    {
+        if (self::$writingLog || ! in_array($event->level, ['warning', 'error', 'critical', 'alert', 'emergency'], true)) {
+            return;
+        }
+        self::$writingLog = true;
+        try {
+            $context = $event->context;
+            $e = $context['exception'] ?? null;
+            unset($context['exception']);
+            if ($e instanceof \Throwable) {
+                $context['exception'] = ['class' => $e::class, 'file' => $e->getFile().':'.$e->getLine()];
+            }
+            self::log('system', $e instanceof \Throwable ? 'exception' : 'log.'.$event->level, self::currentActor(), null, null,
+                json_decode(json_encode($context, JSON_PARTIAL_OUTPUT_ON_ERROR), true) ?: [], Str::limit($event->message, 2000, ''), $event->level);
+        } catch (\Throwable) {
+            // The database may be the thing that failed; the file log still has the message.
+        } finally {
+            self::$writingLog = false;
+        }
+    }
+
+    /** Actor array for whoever is signed in on the current guard (admin or api user), else system. */
+    public static function currentActor(): array
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return ['type' => 'system', 'id' => null, 'label' => null];
+        }
+        $isAdmin = $user instanceof \Illuminate\Foundation\Auth\User && ($user->getTable() === 'admins');
+
+        return ['type' => $isAdmin ? 'admin' : 'user', 'id' => $user->getAuthIdentifier(), 'label' => $user->email ?? null];
+    }
+}

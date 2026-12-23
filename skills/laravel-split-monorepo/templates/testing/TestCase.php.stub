@@ -1,0 +1,32 @@
+<?php
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+
+/**
+ * For every Laravel app WITHOUT its own migrations (api, portal).
+ *
+ * Gotcha 1: overriding migrateFreshUsing() here does NOT work: each test's own
+ * `use RefreshDatabase` trait method wins over an inherited method. Register the
+ * admin migrations on the migrator instead.
+ * Gotcha 2 (JWT apps): the api guard caches its user for the whole test, so a
+ * second token in the same test would still act as the first user.
+ */
+abstract class TestCase extends BaseTestCase
+{
+    public function createApplication()
+    {
+        $app = parent::createApplication();
+        $app->afterResolving('migrator', fn ($migrator) => $migrator->path(realpath(__DIR__.'/../../admin/database/migrations')));
+
+        return $app;
+    }
+
+    public function withToken(string $token, string $type = 'Bearer')
+    {
+        $this->app['auth']->forgetGuards();
+
+        return parent::withToken($token, $type);
+    }
+}

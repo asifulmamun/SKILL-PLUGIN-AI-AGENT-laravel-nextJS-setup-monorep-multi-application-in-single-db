@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Admin;
+use App\Support\Audit;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Spatie\Permission\Models\Role;
+
+/** Staff (admins table). Only created here; there is no staff registration. */
+class StaffController extends Controller
+{
+    public function index()
+    {
+        $staff = Admin::query()->orderBy('name')->paginate(30);
+
+        return view('staff.index', compact('staff'));
+    }
+
+    public function create()
+    {
+        return view('staff.form', ['admin' => new Admin(['is_active' => true]), 'roles' => $this->roles(), 'current' => []]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->validated($request, null);
+        $admin = Admin::query()->create($data);
+        $admin->syncRoles($request->input('roles', []));
+        Audit::log('staff.create', 'admin', $admin->id, ['roles' => $request->input('roles', [])]);
+
+        return redirect()->route('staff.index')->with('success', 'স্টাফ যোগ হয়েছে।');
+    }
+
+    public function edit(Admin $admin)
+    {
+        return view('staff.form', ['admin' => $admin, 'roles' => $this->roles(), 'current' => $admin->getRoleNames()->all()]);
+    }
+
+    public function update(Request $request, Admin $admin)
+    {
+        $data = $this->validated($request, $admin);
+        if (empty($data['password'])) {
+            unset($data['password']);
+        }
+        abort_if($admin->is($request->user()) && ! $data['is_active'], 422, 'নিজের অ্যাকাউন্ট নিষ্ক্রিয় করা যায় না।');
+
+        $admin->update($data);
+        $admin->syncRoles($request->input('roles', []));
+        Audit::log('staff.update', 'admin', $admin->id, ['roles' => $request->input('roles', [])]);
+
+        return redirect()->route('staff.index')->with('success', 'স্টাফের তথ্য আপডেট হয়েছে।');
+    }
+
+    public function destroy(Request $request, Admin $admin)
+    {
+        abort_if($admin->is($request->user()), 422, 'নিজের অ্যাকাউন্ট মুছে ফেলা যায় না।');
+        abort_if($admin->isSystemAdmin(), 422, 'সিস্টেম অ্যাডমিন মুছে ফেলা যায় না।');
+
+        $admin->syncRoles([]);
+        $admin->delete();
+        Audit::log('staff.delete', 'admin', $admin->id);
+
+        return redirect()->route('staff.index')->with('success', 'স্টাফ মুছে ফেলা হয়েছে।');
+    }
+
+    /** @return array<string,string> role name => label */
+    private function roles(): array
+    {
+        return Role::query()->where('guard_name', 'admin')->orderBy('id')->pluck('name', 'name')->all();
+    }
+
+    private function validated(Request $request, ?Admin $admin): array
+    {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:191', Rule::unique('admins', 'email')->ignore($admin?->id)],
+            'password' => [$admin ? 'nullable' : 'required', Password::min(10)],
+            'roles' => ['array'],
+            'roles.*' => [Rule::exists('roles', 'name')->where('guard_name', 'admin')],
+        ]);
+        // "roles" is not a column: it is synced separately with syncRoles(). Leaving it in
+        // the array breaks create()/update() (mass assignment / unknown column).
+        unset($data['roles']);
+
+        return $data + ['is_active' => $request->boolean('is_active')];
+    }
+}

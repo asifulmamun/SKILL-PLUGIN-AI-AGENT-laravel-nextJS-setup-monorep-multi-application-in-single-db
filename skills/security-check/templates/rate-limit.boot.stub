@@ -1,0 +1,89 @@
+<?php
+
+// --- AppServiceProvider::boot() ---------------------------------------------------------------
+// use Illuminate\Cache\RateLimiting\Limit;
+// use Illuminate\Http\Middleware\TrustProxies;
+// use Illuminate\Http\Request;
+// use Illuminate\Support\Facades\RateLimiter;
+
+// Trusted proxies decide which IP the limiters see; set them before any limiter runs.
+$proxies = trim((string) config('security.trusted_proxies'));
+if ($proxies === '*') {
+    TrustProxies::at('*');
+} elseif ($proxies !== '') {
+    $list = [];
+    foreach (array_filter(array_map('trim', explode(',', $proxies))) as $item) {
+        $list = array_merge($list, strtolower($item) === 'cloudflare' ? config('security.cloudflare_ips') : [$item]);
+    }
+    TrustProxies::at(array_values(array_unique($list)));
+}
+
+$limits = config('security.rate_limits');
+
+// RATE_LIMIT_ENABLED=false: every limiter except the SMS/email code ones becomes unlimited.
+$on = fn (Limit $limit) => $limits['enabled'] ? $limit : Limit::none();
+
+// Signed-in users are keyed by id so a shared office IP does not lock everyone out.
+$who = fn (Request $request) => $request->user()?->getAuthIdentifier()
+    ? 'u:'.$request->user()->getAuthIdentifier()
+    : 'ip:'.$request->ip();
+
+RateLimiter::for('global', fn (Request $request) => $on(Limit::perMinute($limits['global_per_minute'])->by('global|'.$who($request))));
+RateLimiter::for('api', fn (Request $request) => $on(Limit::perMinute($limits['api_per_minute'])->by('api|'.$who($request))));
+
+RateLimiter::for('login', function (Request $request) use ($limits, $on) {
+    $id = strtolower((string) ($request->input('email') ?? $request->input('phone') ?? $request->input('login')));
+
+    return [
+        $on(Limit::perMinute($limits['login_per_minute'])->by('login|'.$id.'|'.$request->ip())),
+        $on(Limit::perMinute($limits['login_ip_per_minute'])->by('login-ip|'.$request->ip())),
+    ];
+});
+
+RateLimiter::for('register', fn (Request $request) => $on(Limit::perHour($limits['register_per_hour'])->by('register|'.$request->ip())));
+RateLimiter::for('password-reset', fn (Request $request) => $on(Limit::perHour($limits['password_reset_per_hour'])->by('reset|'.$request->ip())));
+
+// SMS/email code limits: always on, whatever RATE_LIMIT_ENABLED says.
+RateLimiter::for('otp-send', function (Request $request) use ($limits) {
+    $to = strtolower((string) ($request->input('phone') ?? $request->input('email')));
+
+    return [
+        Limit::perMinute($limits['otp_send_per_minute'])->by('otp-min|'.$to),
+        Limit::perDay($limits['otp_send_per_day'])->by('otp-day|'.$to),
+        Limit::perDay($limits['otp_send_ip_per_day'])->by('otp-ip|'.$request->ip()),
+    ];
+});
+
+RateLimiter::for('otp-verify', function (Request $request) use ($limits) {
+    $to = strtolower((string) ($request->input('phone') ?? $request->input('email')));
+
+    return Limit::perMinute($limits['otp_verify_per_minute'])->by('otp-verify|'.$to.'|'.$request->ip());
+});
+
+RateLimiter::for('forms', fn (Request $request) => $on(Limit::perMinute($limits['forms_per_minute'])->by('forms|'.$who($request))));
+RateLimiter::for('checkout', fn (Request $request) => $on(Limit::perMinute($limits['checkout_per_minute'])->by('checkout|'.$who($request))));
+RateLimiter::for('search', fn (Request $request) => $on(Limit::perMinute($limits['search_per_minute'])->by('search|'.$who($request))));
+
+// --- bootstrap/app.php, inside ->withMiddleware(function (Middleware $middleware) { ... }) ------
+// $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+// $middleware->appendToGroup('web', 'throttle:global');
+// $middleware->throttleApi('api');            // only when routes/api.php exists
+// Do not also call $middleware->trustProxies(at: '*') here; TrustProxies::at() above owns it.
+
+// --- routes: named limiters on the sensitive routes ---------------------------------------------
+// Route::post('login', ...)->middleware('throttle:login');
+// Route::post('register', ...)->middleware('throttle:register');
+// Route::post('forgot-password', ...)->middleware('throttle:password-reset');
+// Route::post('otp/send', ...)->middleware('throttle:otp-send');
+// Route::post('otp/verify', ...)->middleware('throttle:otp-verify');
+// Route::post('contact', ...)->middleware('throttle:forms');
+// Route::post('checkout', ...)->middleware('throttle:checkout');
+// Route::get('search', ...)->middleware('throttle:search');
+
+// --- test (one per limiter worth guarding) -------------------------------------------------------
+// config(['security.rate_limits.enabled' => true, 'security.rate_limits.login_per_minute' => 2]);
+// $this->postJson('/login', $bad)->assertStatus(422);
+// $this->postJson('/login', $bad)->assertStatus(422);
+// $this->postJson('/login', $bad)->assertStatus(429)->assertJsonStructure(['message', 'retry_after']);
+// A form post (with throttle-response.bootstrap.stub) goes back instead:
+// $this->from('/login')->post('/login', $bad)->assertRedirect('/login')->assertSessionHasErrors('throttle');

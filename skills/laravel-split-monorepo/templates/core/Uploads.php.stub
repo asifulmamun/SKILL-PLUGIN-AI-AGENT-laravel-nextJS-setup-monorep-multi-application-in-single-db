@@ -1,0 +1,130 @@
+<?php
+
+namespace {{Vendor}}\Core\Services;
+
+use Closure;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * One API for uploaded files on local / S3 / R2 (see StorageConfig).
+ *
+ * Paths always start with "public/" or "private/":
+ *  - private/...  always signed, short-lived URLs (payment screenshots,
+ *                 photos the owner keeps private). Never a permanent link.
+ *  - public/...   plain permanent URL when STORAGE_VISIBILITY=public
+ *                 (STORAGE_PUBLIC_URL / CDN), otherwise signed like private.
+ * Changing a file between public and private MOVES it to a new random path,
+ * so a link that was once public stops working.
+ *
+ * Each app registers how to build URLs for the LOCAL disk
+ * (app/: signed API route, admin/: login-protected route).
+ */
+final class Uploads
+{
+    /** @var (Closure(string $path, bool $permanent, int $minutes): string)|null */
+    private static ?Closure $localUrlResolver = null;
+
+    public static function resolveLocalUrlsUsing(Closure $resolver): void
+    {
+        self::$localUrlResolver = $resolver;
+    }
+
+    public static function diskName(): string
+    {
+        return (string) config('filesystems.default', 'local');
+    }
+
+    public static function disk(): Filesystem
+    {
+        return Storage::disk(self::diskName());
+    }
+
+    public static function isCloud(): bool
+    {
+        return in_array(self::diskName(), ['s3', 'r2'], true);
+    }
+
+    public static function publicMode(): bool
+    {
+        return config('filesystems.uploads.visibility') === 'public';
+    }
+
+    /** New random path, e.g. public/photos/200001/uuid.jpg */
+    public static function newPath(string $folder, bool $public, string $extension = 'jpg'): string
+    {
+        return ($public ? 'public' : 'private').'/'.trim($folder, '/').'/'.Str::uuid().'.'.$extension;
+    }
+
+    public static function put(string $path, string $contents, string $mime = 'image/jpeg'): void
+    {
+        self::disk()->put($path, $contents, ['ContentType' => $mime]);
+    }
+
+    public static function delete(?string $path): void
+    {
+        if ($path) {
+            self::disk()->delete($path);
+        }
+    }
+
+    public static function exists(string $path): bool
+    {
+        return self::disk()->exists($path);
+    }
+
+    public static function isPermanent(string $path): bool
+    {
+        return self::publicMode() && str_starts_with($path, 'public/');
+    }
+
+    /** Moves a file to the other visibility prefix under a NEW random name. Returns the new path. */
+    public static function moveVisibility(string $path, bool $public): string
+    {
+        $isPublic = str_starts_with($path, 'public/');
+        if ($isPublic === $public) {
+            return $path;
+        }
+
+        $folder = dirname(preg_replace('#^(public|private)/#', '', $path));
+        $new = self::newPath($folder, $public, pathinfo($path, PATHINFO_EXTENSION) ?: 'jpg');
+        self::disk()->copy($path, $new);
+        self::disk()->delete($path);
+
+        return $new;
+    }
+
+    /** URL the browser can load. */
+    public static function url(string $path): string
+    {
+        $minutes = (int) config('filesystems.uploads.signed_url_minutes', 30);
+
+        if (self::isPermanent($path)) {
+            $base = config('filesystems.uploads.public_url');
+            if ($base) {
+                return rtrim($base, '/').'/'.$path;
+            }
+            if (self::isCloud()) {
+                return self::disk()->url($path);
+            }
+
+            return self::localUrl($path, true, $minutes);
+        }
+
+        if (self::isCloud()) {
+            return self::disk()->temporaryUrl($path, now()->addMinutes($minutes));
+        }
+
+        return self::localUrl($path, false, $minutes);
+    }
+
+    private static function localUrl(string $path, bool $permanent, int $minutes): string
+    {
+        if (! self::$localUrlResolver) {
+            throw new \LogicException('Call Uploads::resolveLocalUrlsUsing() in the app service provider.');
+        }
+
+        return (self::$localUrlResolver)($path, $permanent, $minutes);
+    }
+}

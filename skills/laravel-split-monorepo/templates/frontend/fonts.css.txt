@@ -1,0 +1,4 @@
+/* globals.css: replace create-next-app's Geist variables inside "@theme inline { ... }" with: */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Bengali", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+/* and drop the old "font-family: Arial, Helvetica, sans-serif;" line in body (the font-sans class sets it). */

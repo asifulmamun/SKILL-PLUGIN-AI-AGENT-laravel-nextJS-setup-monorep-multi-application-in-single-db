@@ -1,0 +1,81 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/**
+ * Rules every project with this permission setup must keep.
+ * Adjust the URLs (/users, /roles, /staff, /settings, /activity-logs) to the project's routes.
+ */
+class PermissionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_sync_is_idempotent_and_builds_builtin_roles(): void
+    {
+        Artisan::call('permissions:sync');
+        Artisan::call('permissions:sync');
+        $this->assertStringContainsString('0 new, 0 removed', Artisan::output());
+
+        $super = Role::findByName('super_admin', 'admin');
+        $admin = Role::findByName('admin', 'admin');
+        $this->assertSame(\Spatie\Permission\Models\Permission::query()->where('guard_name', 'admin')->count(), $super->permissions()->count());
+        $this->assertFalse($admin->hasPermissionTo('roles.view'));
+        $this->assertFalse($admin->hasPermissionTo('staff.create'));
+        $this->assertTrue($admin->hasPermissionTo('users.view'));
+    }
+
+    public function test_admin_role_cannot_manage_roles_staff_or_activity_log(): void
+    {
+        $this->actingAs($this->staff(['admin']), 'admin');
+
+        $this->get('/users')->assertOk();
+        $this->get('/roles')->assertForbidden();
+        $this->get('/staff')->assertForbidden();
+        $this->get('/activity-logs')->assertForbidden();
+    }
+
+    public function test_super_admin_creates_role_and_staff_with_that_role(): void
+    {
+        $this->actingAs($this->staff(['super_admin']), 'admin');
+
+        $this->post('/roles', ['name' => 'support_agent', 'permissions' => ['users.view']])->assertRedirect('/roles');
+        // Regression: "roles" in the request must not reach create() (it is synced separately).
+        $this->post('/staff', ['name' => 'Agent', 'email' => 'agent@example.com', 'password' => 'long-password-1', 'roles' => ['support_agent'], 'is_active' => 1])
+            ->assertRedirect('/staff');
+        $this->assertTrue(\App\Models\Admin::query()->where('email', 'agent@example.com')->first()->hasRole('support_agent'));
+        $this->get('/activity-logs')->assertOk();
+    }
+
+    public function test_custom_role_only_gets_its_permissions(): void
+    {
+        Artisan::call('permissions:sync');
+        Role::create(['name' => 'support_agent', 'guard_name' => 'admin'])->syncPermissions(['dashboard.view', 'users.view']);
+        $this->actingAs($this->staff(['support_agent'], 'agent@example.com'), 'admin');
+
+        $this->get('/users')->assertOk();
+        $this->get('/settings')->assertForbidden();
+    }
+
+    public function test_system_admin_email_passes_every_check_without_a_role(): void
+    {
+        config(['permissions.system_admin_email' => 'root@example.com']);
+        $this->actingAs($this->staff([], 'root@example.com'), 'admin');
+
+        $this->get('/roles')->assertOk();
+        $this->get('/activity-logs')->assertOk();
+    }
+
+    public function test_builtin_roles_cannot_be_deleted(): void
+    {
+        $this->actingAs($this->staff(['super_admin']), 'admin');
+        $admin = Role::findByName('admin', 'admin');
+
+        $this->delete("/roles/{$admin->id}")->assertForbidden();
+        $this->assertNotNull(Role::query()->find($admin->id));
+    }
+}

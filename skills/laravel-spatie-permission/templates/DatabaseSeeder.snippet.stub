@@ -1,0 +1,6 @@
+<?php
+// database/seeders/DatabaseSeeder.php run(): permissions first, then the first super admin.
+use Illuminate\Support\Facades\Artisan;
+
+Artisan::call('permissions:sync');      // creates/updates permissions, super_admin and admin roles
+$this->call(AdminSeeder::class);         // first super admin from ADMIN_SEED_* (skipped if unset)

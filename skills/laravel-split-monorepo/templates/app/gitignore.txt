@@ -1,0 +1,10 @@
+/.phpunit.cache
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+.env
+.env.*
+!.env.example
+.phpunit.result.cache
+/auth.json

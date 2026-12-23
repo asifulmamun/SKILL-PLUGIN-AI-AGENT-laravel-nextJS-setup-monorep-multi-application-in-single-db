@@ -1,0 +1,23 @@
+// Add to the boot() of AppServiceProvider in the admin app AND every portal app.
+use App\Models\Admin;
+use App\Models\PortalAccount;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Gate;
+
+// Same short names in every app, so model_has_roles.model_type never depends on a class path.
+// A portal app has no Admin model: write 'App\Models\Admin' as a string there (never loaded).
+Relation::enforceMorphMap(['admin' => Admin::class, 'portal' => PortalAccount::class]);
+
+// Admin app only: SYSTEM_ADMIN_EMAIL and super_admin pass every check.
+Gate::before(function ($user) {
+    if ($user instanceof Admin && ($user->isSystemAdmin() || $user->hasRole('super_admin'))) {
+        return true;
+    }
+
+    return null;
+});
+
+// Admin app only: abilities that must NEVER be grantable through a role (e.g. the
+// activity log). Defined as false; only Gate::before above lets the system admin
+// and super_admin through. Do not add them to config/permissions.php.
+Gate::define('activity_logs.view', fn () => false);

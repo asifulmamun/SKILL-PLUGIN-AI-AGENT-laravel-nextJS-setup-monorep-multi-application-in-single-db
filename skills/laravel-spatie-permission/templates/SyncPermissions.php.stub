@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Support\PermissionMatrix;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+/**
+ * Makes the database match config/permissions.php. Safe to run on every deploy.
+ * See the comment at the top of config/permissions.php for the rules.
+ */
+class SyncPermissions extends Command
+{
+    protected $signature = 'permissions:sync';
+
+    protected $description = 'Create/delete permissions from config/permissions.php and refresh the built-in roles';
+
+    public function handle(PermissionRegistrar $registrar): int
+    {
+        $registrar->forgetCachedPermissions();
+
+        DB::transaction(function () {
+            foreach (PermissionMatrix::guards() as $guard) {
+                $wanted = PermissionMatrix::all($guard);
+                $existing = Permission::query()->where('guard_name', $guard)->pluck('name', 'id')->all();
+
+                $created = array_values(array_diff($wanted, $existing));
+                foreach ($created as $name) {
+                    Permission::query()->create(['name' => $name, 'guard_name' => $guard]);
+                }
+
+                // No foreign keys: detach removed permissions by hand.
+                $removedIds = array_keys(array_diff($existing, $wanted));
+                if ($removedIds) {
+                    DB::table('role_has_permissions')->whereIn('permission_id', $removedIds)->delete();
+                    DB::table('model_has_permissions')->whereIn('permission_id', $removedIds)->delete();
+                    Permission::query()->whereIn('id', $removedIds)->delete();
+                }
+
+                foreach (PermissionMatrix::defaultRoles($guard) as $roleName => $rule) {
+                    $role = Role::query()->where('name', $roleName)->where('guard_name', $guard)->first();
+                    $defaults = PermissionMatrix::expand($guard, $rule);
+
+                    if (! $role) {
+                        $role = Role::query()->create(['name' => $roleName, 'guard_name' => $guard]);
+                        $role->syncPermissions($defaults);
+                    } elseif ($rule === ['*']) {
+                        $role->syncPermissions($defaults);
+                    } else {
+                        // Keep manual edits; only add new permissions that the default rule covers.
+                        $role->givePermissionTo(array_values(array_intersect($created, $defaults)));
+                    }
+
+                    $this->line(sprintf('  %-12s %-12s %d permissions', $guard, $roleName, $role->permissions()->count()));
+                }
+
+                $this->info(sprintf('%s: %d permissions (%d new, %d removed)', $guard, count($wanted), count($created), count($removedIds)));
+            }
+        });
+
+        $registrar->forgetCachedPermissions();
+
+        return self::SUCCESS;
+    }
+}

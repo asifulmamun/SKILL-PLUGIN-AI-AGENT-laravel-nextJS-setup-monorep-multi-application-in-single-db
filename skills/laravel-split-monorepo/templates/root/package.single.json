@@ -1,0 +1,36 @@
+{
+  "name": "<project>",
+  "private": true,
+  "description": "<project> monorepo orchestrator (Single layout: frontend + one Laravel app). Each app owns its own scripts; the root only calls them.",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10"
+  },
+  "devServers": {
+    "host": "0.0.0.0",
+    "apps": {
+      "frontend": { "kind": "next", "port": 3000, "api": "app" },
+      "app": { "kind": "laravel", "port": 8000, "vitePort": 5173 }
+    }
+  },
+  "scripts": {
+    "preinstall": "npx only-allow pnpm",
+    "setup": "pnpm install && pnpm run setup:php",
+    "setup:php": "composer --working-dir=app install",
+    "dev": "pnpm run dev:all",
+    "dev:all": "node scripts/dev-urls.mjs && concurrently --kill-others-on-fail --names frontend,app --prefix-colors magenta,cyan \"pnpm run dev:frontend\" \"pnpm run dev:app\"",
+    "dev:frontend": "node scripts/run.mjs frontend pnpm --filter <project>-frontend run dev",
+    "dev:app": "node scripts/run.mjs app composer --working-dir=app run dev",
+    "build": "pnpm run build:frontend && pnpm run build:app",
+    "build:frontend": "node scripts/run.mjs frontend pnpm --filter <project>-frontend run build",
+    "build:app": "pnpm --filter <project>-app run build",
+    "lint": "pnpm --filter <project>-frontend run lint && pnpm --filter <project>-frontend run typecheck",
+    "test": "pnpm run lint && pnpm run test:php",
+    "test:php": "composer --working-dir=app run test",
+    "ports": "node scripts/dev-urls.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

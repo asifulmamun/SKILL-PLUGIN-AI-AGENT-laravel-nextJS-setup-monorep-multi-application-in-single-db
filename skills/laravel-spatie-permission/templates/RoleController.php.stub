@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Support\Audit;
+use App\Support\PermissionMatrix;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+/**
+ * Roles for staff (guard admin) and the portal role (guard portal).
+ * Permissions come only from config/permissions.php (run permissions:sync).
+ * Built-in roles (super_admin, admin, portal roles) can be edited but never deleted;
+ * super_admin always has everything and is not editable.
+ */
+class RoleController extends Controller
+{
+    public function index()
+    {
+        $roles = Role::query()->orderBy('guard_name')->orderBy('id')->get();
+        $counts = DB::table('model_has_roles')->selectRaw('role_id, count(*) c')->groupBy('role_id')->pluck('c', 'role_id');
+        $permissionCounts = DB::table('role_has_permissions')->selectRaw('role_id, count(*) c')->groupBy('role_id')->pluck('c', 'role_id');
+
+        return view('roles.index', compact('roles', 'counts', 'permissionCounts'));
+    }
+
+    public function create()
+    {
+        return view('roles.form', ['role' => new Role(['guard_name' => 'admin']), 'groups' => PermissionMatrix::grouped('admin'), 'selected' => []]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60', 'regex:/^[a-z][a-z0-9_]*$/', Rule::unique('roles', 'name')->where('guard_name', 'admin')],
+            'permissions' => ['array'],
+            'permissions.*' => [Rule::in(PermissionMatrix::all('admin'))],
+        ]);
+
+        // Custom roles are staff roles; portal guards have only their built-in roles.
+        $role = Role::query()->create(['name' => $data['name'], 'guard_name' => 'admin']);
+        if ($request->user()->can('roles.assign_permissions')) {
+            $role->syncPermissions($data['permissions'] ?? []);
+        }
+        Audit::log('role.create', 'role', $role->id, ['name' => $role->name]);
+
+        return redirect()->route('roles.index')->with('success', "রোল '{$role->name}' তৈরি হয়েছে।");
+    }
+
+    public function edit(int $role)
+    {
+        $role = Role::query()->findOrFail($role);
+
+        return view('roles.form', [
+            'role' => $role,
+            'groups' => PermissionMatrix::grouped($role->guard_name),
+            'selected' => $role->permissions()->pluck('name')->all(),
+        ]);
+    }
+
+    public function update(Request $request, int $role)
+    {
+        $role = Role::query()->findOrFail($role);
+        abort_if($role->name === 'super_admin', 403, 'super_admin সবসময় সব অনুমতি পায়।');
+
+        $data = $request->validate([
+            'permissions' => ['array'],
+            'permissions.*' => [Rule::in(PermissionMatrix::all($role->guard_name))],
+        ]);
+        $role->syncPermissions($data['permissions'] ?? []);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        Audit::log('role.permissions', 'role', $role->id, ['name' => $role->name, 'count' => count($data['permissions'] ?? [])]);
+
+        return redirect()->route('roles.index')->with('success', "রোল '{$role->name}' এর অনুমতি আপডেট হয়েছে।");
+    }
+
+    public function destroy(int $role)
+    {
+        $role = Role::query()->findOrFail($role);
+        abort_if(PermissionMatrix::isProtected($role->name), 403, 'ডিফল্ট রোল মুছে ফেলা যায় না।');
+
+        // No foreign keys: detach by hand before deleting.
+        DB::transaction(function () use ($role) {
+            DB::table('model_has_roles')->where('role_id', $role->id)->delete();
+            DB::table('role_has_permissions')->where('role_id', $role->id)->delete();
+            $role->delete();
+        });
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        Audit::log('role.delete', 'role', $role->id, ['name' => $role->name]);
+
+        return redirect()->route('roles.index')->with('success', 'রোল মুছে ফেলা হয়েছে।');
+    }
+}

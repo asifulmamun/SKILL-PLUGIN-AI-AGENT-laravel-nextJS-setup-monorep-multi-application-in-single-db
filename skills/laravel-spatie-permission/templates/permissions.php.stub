@@ -1,0 +1,64 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Feature permissions (hardcoded, the only source of truth)
+|--------------------------------------------------------------------------
+| Every new feature MUST add its abilities here, then run:
+|     php artisan permissions:sync
+| Names are "{feature}.{ability}" (e.g. orders.update). Routes check them with
+| the `can:` middleware, Blade menus with @can. Document new features in
+| docs/features/permissions.md.
+|
+| Built-in roles can never be deleted (protected_roles).
+| On every sync:
+|   - missing permissions are created, permissions removed here are deleted (and detached)
+|   - super_admin always gets EVERY admin-guard permission
+|   - admin = the same set minus role management (roles.*, staff.* = assigning roles);
+|     other built-in roles get their rule when first created, later syncs only ADD
+|     newly created permissions that match the rule (manual edits are kept)
+| SYSTEM_ADMIN_EMAIL bypasses every check (Gate::before), even without a role.
+|
+| The activity log is NOT a permission here: only SYSTEM_ADMIN_EMAIL and
+| super_admin can open it (gate `activity_logs.view` defined as false in
+| AppServiceProvider, so only Gate::before lets them through).
+*/
+
+return [
+    'system_admin_email' => env('SYSTEM_ADMIN_EMAIL'),
+
+    'protected_roles' => ['super_admin', 'admin', 'portal'],
+
+    'guards' => [
+        // Staff in the admin app (admins table).
+        'admin' => [
+            'features' => [
+                'dashboard' => ['view'],
+                'users' => ['view', 'create', 'update', 'delete'],
+                // 'orders' => ['view', 'create', 'update', 'delete', 'approve'],  <- add features like this
+                'portal_accounts' => ['view', 'create', 'update', 'delete', 'approve'],
+                // settings.fees: an example of a sensitive sub-area kept from the admin role below.
+                'settings' => ['view', 'update', 'fees'],
+                'roles' => ['view', 'create', 'update', 'delete', 'assign_permissions'],
+                'staff' => ['view', 'create', 'update', 'delete'],
+            ],
+            'roles' => [
+                'super_admin' => ['*'],
+                'admin' => ['*', '!roles.*', '!staff.*', '!settings.fees'],
+            ],
+        ],
+
+        // Optional: one block per extra Blade portal app (agents, vendors, matchmakers...).
+        // Rename "portal" to the real guard name; delete the block if there is no portal.
+        'portal' => [
+            'features' => [
+                'dashboard' => ['view'],
+                'records' => ['view', 'create', 'update', 'delete'],
+                'records_approval' => ['approve'],
+            ],
+            'roles' => [
+                'portal' => ['*', '!records_approval.*'],
+            ],
+        ],
+    ],
+];

@@ -1,0 +1,29 @@
+<?php
+
+namespace {{Vendor}}\Core\Models;
+
+use Illuminate\Foundation\Auth\User as Authenticatable;
+
+/**
+ * Base portal account shared by the admin and portal apps; each app extends it
+ * with HasRoles (templates/portal/PortalAccount.php.stub).
+ * Self-registered rows start "pending" and may log in only when "active".
+ */
+class PortalAccount extends Authenticatable
+{
+    protected $table = 'portal_accounts';
+
+    protected $fillable = ['name', 'email', 'password', 'status'];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    protected function casts(): array
+    {
+        return ['password' => 'hashed'];
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
+    }
+}

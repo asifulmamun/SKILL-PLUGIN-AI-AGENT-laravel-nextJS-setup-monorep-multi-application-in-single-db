@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use {{Vendor}}\Core\Services\Uploads;
+use Illuminate\Http\Request;
+
+/**
+ * Serves files from the LOCAL disk only. URLs are built by Uploads::url():
+ * public/ files in public mode are plain links; everything else needs a
+ * valid signature (short-lived). S3/R2 files never come through here.
+ */
+class FileController extends Controller
+{
+    public function show(Request $request, string $path)
+    {
+        abort_if(Uploads::isCloud() || str_contains($path, '..'), 404);
+        abort_unless(Uploads::isPermanent($path) || $request->hasValidSignature(), 403);
+        abort_unless(Uploads::exists($path), 404);
+
+        return Uploads::disk()->response($path, null, [
+            'Cache-Control' => Uploads::isPermanent($path) ? 'public, max-age=31536000, immutable' : 'private, max-age=1800',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+}

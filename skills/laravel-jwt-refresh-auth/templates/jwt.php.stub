@@ -1,0 +1,10 @@
+<?php
+
+return [
+    // HS256 signing secret, at least 32 characters (e.g. `php -r "echo bin2hex(random_bytes(32));"`).
+    'secret' => env('JWT_SECRET'),
+    'issuer' => env('APP_URL', '{{project}}'),
+    'ttl_minutes' => (int) env('JWT_TTL_MINUTES', 60),
+    'refresh_ttl_days' => (int) env('JWT_REFRESH_TTL_DAYS', 30),
+    'leeway' => 30,
+];

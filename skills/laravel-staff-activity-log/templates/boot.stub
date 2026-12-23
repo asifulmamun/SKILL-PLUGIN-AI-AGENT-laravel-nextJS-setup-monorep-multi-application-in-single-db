@@ -1,0 +1,19 @@
+// AppServiceProvider in EVERY app that writes logs (admin, API, portals).
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use {{Vendor}}\Core\Support\Activity;
+
+// register(): tag rows with the app name ('admin', 'api', 'portal').
+config(['app.log_app' => 'admin']);
+
+// boot(): warnings and errors also become activity_logs rows (type "system").
+Event::listen(MessageLogged::class, [Activity::class, 'fromLogEvent']);
+
+// boot(), admin app only: viewing the log is never grantable through roles.
+// Gate::before (laravel-spatie-permission) lets only SYSTEM_ADMIN_EMAIL and super_admin through.
+Gate::define('activity_logs.view', fn () => false);
+
+// routes/web.php (admin):
+// Route::get('/activity-logs', [ActivityLogController::class, 'index'])->middleware('can:activity_logs.view')->name('activity.index');
+// Route::get('/activity-logs/{log}', [ActivityLogController::class, 'show'])->middleware('can:activity_logs.view')->name('activity.show');

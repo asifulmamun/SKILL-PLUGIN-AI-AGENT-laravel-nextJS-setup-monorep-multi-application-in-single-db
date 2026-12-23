@@ -1,0 +1,36 @@
+# ---- Dependencies (every folder) ----
+node_modules/
+vendor/
+.pnpm-store/
+
+# ---- Env files (keep only *.example) ----
+.env
+.env.*
+!.env.example
+
+# ---- Build output ----
+frontend/.next/
+frontend/out/
+admin/public/build/
+admin/public/hot
+*.tsbuildinfo
+
+# ---- Runtime data ----
+# Private uploads shared by app/ and admin/
+/shared-storage/*
+!/shared-storage/.gitignore
+*.log
+.phpunit.cache/
+.phpunit.result.cache
+
+# ---- Agent/editor/OS ----
+.claude/settings.local.json
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# npm/yarn lockfiles are not used: this repo is pnpm-only (pnpm-lock.yaml is committed)
+package-lock.json
+yarn.lock

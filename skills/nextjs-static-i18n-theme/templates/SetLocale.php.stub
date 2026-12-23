@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Language of API messages from the `X-Locale` header (bn default, en). The portal sends it
+ * from its `app_lang` cookie. Messages are written in Bengali in the code; for English the
+ * JSON `message` and validation `errors` are looked up in lang/en.json (unknown text stays as is).
+ */
+class SetLocale
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        $locale = $request->header('X-Locale') === 'en' ? 'en' : 'bn';
+        app()->setLocale($locale);
+
+        $response = $next($request);
+
+        if ($locale === 'en' && $response instanceof JsonResponse) {
+            $data = $response->getData(true);
+            if (is_array($data)) {
+                if (isset($data['message']) && is_string($data['message'])) {
+                    $data['message'] = __($data['message']);
+                }
+                if (isset($data['errors']) && is_array($data['errors'])) {
+                    $data['errors'] = array_map(fn ($list) => is_array($list) ? array_map(fn ($m) => is_string($m) ? __($m) : $m, $list) : $list, $data['errors']);
+                }
+                $response->setData($data);
+            }
+        }
+
+        return $response;
+    }
+}

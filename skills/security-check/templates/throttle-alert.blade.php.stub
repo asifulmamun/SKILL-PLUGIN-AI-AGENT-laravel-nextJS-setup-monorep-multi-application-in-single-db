@@ -1,0 +1,8 @@
+{{-- Form message for a hit rate limit. Put it once in the main layout(s) near the flash
+     messages, so every form shows it, or next to the submit button of busy forms
+     (sign-in, OTP, checkout, contact). --}}
+@error('throttle')
+    <div role="alert" class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        {{ $message }}
+    </div>
+@enderror

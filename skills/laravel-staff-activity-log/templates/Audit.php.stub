@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\Auth;
+use {{Vendor}}\Core\Support\Activity;
+
+/** Every staff write action is recorded in activity_logs (who, what, target, request context). */
+final class Audit
+{
+    public static function log(string $action, ?string $targetType = null, int|string|null $targetId = null, array $meta = []): void
+    {
+        Activity::log('audit', $action, self::actor(), $targetType, $targetId, $meta);
+    }
+
+    /** The signed-in staff member as an activity actor. */
+    public static function actor(): array
+    {
+        $admin = Auth::guard('admin')->user();
+
+        return $admin ? ['type' => 'admin', 'id' => $admin->id, 'label' => $admin->email] : ['type' => 'system', 'id' => null];
+    }
+}

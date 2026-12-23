@@ -1,0 +1,21 @@
+<?php
+
+/*
+ * Portal app: session guard "portal" on its own table. Self-registered accounts
+ * start with status "pending" and cannot log in until an admin activates them.
+ * Add the same guard + provider to the admin app's config/auth.php so Spatie can
+ * manage the portal role there (nobody logs in to the admin app with it).
+ */
+return [
+    'defaults' => ['guard' => 'portal', 'passwords' => 'portal_accounts'],
+    'guards' => [
+        'portal' => ['driver' => 'session', 'provider' => 'portal_accounts'],
+    ],
+    'providers' => [
+        'portal_accounts' => ['driver' => 'eloquent', 'model' => App\Models\PortalAccount::class],
+    ],
+    'passwords' => [
+        'portal_accounts' => ['provider' => 'portal_accounts', 'table' => 'password_reset_tokens', 'expire' => 60, 'throttle' => 60],
+    ],
+    'password_timeout' => 10800,
+];

@@ -1,0 +1,15 @@
+{
+  "name": "asifulmamun-laravel-next-setup-marketplace",
+  "owner": {
+    "name": "Al Mamun"
+  },
+  "plugins": [
+    {
+      "name": "asifulmamun-laravel-next-setup-monorep-single-db",
+      "source": "./",
+      "version": "2.9.1",
+      "description": "Laravel + Next.js project setup skills (10 skills)."
+    }
+  ],
+  "description": "Laravel + Next.js monorepo setup skills by Al Mamun."
+}

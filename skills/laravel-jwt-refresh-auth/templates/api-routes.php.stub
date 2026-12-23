@@ -1,0 +1,16 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\FileController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('throttle:auth')->prefix('auth')->group(function () {
+    Route::post('register', [AuthController::class, 'register']);
+    Route::post('login', [AuthController::class, 'login']);
+    Route::post('refresh', [AuthController::class, 'refresh']);
+    Route::post('logout', [AuthController::class, 'logout']);
+});
+
+Route::middleware('auth:api')->get('auth/me', [AuthController::class, 'me']);
+
+Route::get('files/{path}', [FileController::class, 'show'])->where('path', '.*')->name('files.show');

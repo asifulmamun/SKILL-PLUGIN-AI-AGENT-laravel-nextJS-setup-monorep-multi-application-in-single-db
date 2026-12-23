@@ -1,0 +1,19 @@
+<?php
+
+/*
+ * Only adds the shared "permission" store; every other cache setting comes
+ * from the framework defaults and .env (CACHE_STORE, CACHE_PREFIX).
+ * The fixed prefix makes admin and the portal app read the same Spatie cache.
+ */
+return [
+    'stores' => [
+        'permission' => [
+            'driver' => env('PERMISSION_CACHE_DRIVER', 'database'),
+            'connection' => env('DB_CACHE_CONNECTION'),
+            'table' => env('DB_CACHE_TABLE', 'cache'),
+            'lock_connection' => env('DB_CACHE_LOCK_CONNECTION'),
+            'lock_table' => env('DB_CACHE_LOCK_TABLE'),
+            'prefix' => '{{project}}_permission_',
+        ],
+    ],
+];

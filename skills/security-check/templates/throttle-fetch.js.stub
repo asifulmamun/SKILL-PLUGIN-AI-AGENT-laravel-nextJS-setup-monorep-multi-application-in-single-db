@@ -1,0 +1,25 @@
+// Handle a 429 from fetch()/axios calls in Blade + Alpine pages or a Next.js client.
+// The server sends { message, retry_after } and a Retry-After header.
+// Use the project's toast/alert helper in place of showMessage.
+
+export async function handleThrottle(response, { showMessage, button } = {}) {
+  if (response.status !== 429) return false;
+
+  let data = {};
+  try { data = await response.clone().json(); } catch (_) { /* non-JSON body */ }
+  const seconds = Number(data.retry_after || response.headers.get('Retry-After') || 60);
+  const message = data.message || `Too many requests. Please try again in ${seconds} seconds.`;
+
+  (showMessage || window.alert)(message);
+
+  // Keep the button disabled until the limit resets, so the user is not tempted to keep clicking.
+  if (button) {
+    button.disabled = true;
+    setTimeout(() => { button.disabled = false; }, seconds * 1000);
+  }
+  return true;
+}
+
+// Usage:
+// const res = await fetch(url, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token }, body });
+// if (await handleThrottle(res, { showMessage: toast, button: this.$refs.submit })) return;

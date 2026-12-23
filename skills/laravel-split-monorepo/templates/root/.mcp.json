@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "laravel-boost": {
+      "command": "php",
+      "args": ["admin/artisan", "boost:mcp"],
+      "env": { "APP_ENV": "local" }
+    }
+  }
+}

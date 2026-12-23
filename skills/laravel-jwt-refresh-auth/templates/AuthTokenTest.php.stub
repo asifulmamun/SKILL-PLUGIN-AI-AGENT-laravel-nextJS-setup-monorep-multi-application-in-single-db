@@ -1,0 +1,42 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\JwtService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use {{Vendor}}\Core\Models\RefreshToken;
+use {{Vendor}}\Core\Models\User;
+use Tests\TestCase;
+
+/** Needs the API TestCase with withToken() calling forgetGuards() (see laravel-split-monorepo). */
+class AuthTokenTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(): User
+    {
+        // Adjust to the project's users table / factory.
+        return User::query()->create(['name' => 'Test', 'email' => 'u@example.com', 'password' => 'password123', 'status' => 'active']);
+    }
+
+    public function test_refresh_rotates_and_old_token_stops_working(): void
+    {
+        $pair = app(JwtService::class)->issue($this->user());
+
+        $new = $this->postJson('/api/v1/auth/refresh', ['refresh_token' => $pair['refresh_token']])->assertOk();
+        $this->withToken($new->json('access_token'))->getJson('/api/v1/auth/me')->assertOk();
+        $this->postJson('/api/v1/auth/refresh', ['refresh_token' => $pair['refresh_token']])->assertStatus(401);
+    }
+
+    public function test_reuse_of_revoked_token_revokes_the_whole_family(): void
+    {
+        $user = $this->user();
+        $pair = app(JwtService::class)->issue($user);
+        $new = $this->postJson('/api/v1/auth/refresh', ['refresh_token' => $pair['refresh_token']])->assertOk();
+
+        // Replay the old token: the newer one must be revoked too (regression: rollback undid this).
+        $this->postJson('/api/v1/auth/refresh', ['refresh_token' => $pair['refresh_token']])->assertStatus(401)->assertJson(['code' => 'refresh_reused']);
+        $this->assertSame(0, RefreshToken::query()->where('user_id', $user->id)->whereNull('revoked_at')->count());
+        $this->postJson('/api/v1/auth/refresh', ['refresh_token' => $new->json('refresh_token')])->assertStatus(401);
+    }
+}

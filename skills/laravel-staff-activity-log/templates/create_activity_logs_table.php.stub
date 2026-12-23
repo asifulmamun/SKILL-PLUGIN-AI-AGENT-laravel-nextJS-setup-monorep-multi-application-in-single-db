@@ -1,0 +1,37 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/** Own activity log table (not spatie/laravel-activitylog). No foreign keys. */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('activity_logs', function (Blueprint $table) {
+            $table->id();
+            $table->string('log_type', 20)->index()->comment('audit | money | system | security');
+            $table->string('level', 10)->default('info')->index();
+            $table->string('actor_type', 10)->index()->comment('admin | user | system');
+            $table->unsignedBigInteger('actor_id')->nullable()->index();
+            $table->string('actor_label', 191)->nullable()->comment('Name/e-mail/uid at the time');
+            $table->string('action', 80)->index();
+            $table->string('target_type', 40)->nullable();
+            $table->string('target_id', 40)->nullable();
+            $table->text('message')->nullable();
+            $table->json('meta')->nullable();
+            $table->string('ip', 45)->nullable();
+            $table->string('user_agent', 255)->nullable();
+            $table->string('url', 255)->nullable();
+            $table->string('app', 10)->nullable()->comment('admin | api | cli');
+            $table->timestamp('created_at')->nullable()->index();
+            $table->index(['target_type', 'target_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('activity_logs');
+    }
+};

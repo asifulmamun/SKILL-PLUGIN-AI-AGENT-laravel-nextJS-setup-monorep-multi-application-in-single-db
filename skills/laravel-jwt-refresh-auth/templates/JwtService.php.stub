@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Services;
+
+use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use {{Vendor}}\Core\Models\RefreshToken;
+use {{Vendor}}\Core\Models\User;
+
+/**
+ * Short-lived HS256 access tokens + opaque rotating refresh tokens.
+ * Refresh tokens are stored as SHA-256 hashes; every refresh revokes the old one.
+ * Reusing a revoked token revokes every live token of that user (theft signal).
+ *
+ * Bug this version fixes: the reuse branch must NOT throw inside DB::transaction(),
+ * or the rollback undoes revokeAll(). It returns a marker, and the revoke + error
+ * happen after the transaction has committed.
+ */
+final class JwtService
+{
+    private const ALG = 'HS256';
+
+    public function issue(User $user, ?string $userAgent = null, ?string $ip = null): array
+    {
+        $plainRefresh = Str::random(64);
+        RefreshToken::query()->create([
+            'user_id' => $user->id,
+            'token_hash' => hash('sha256', $plainRefresh),
+            'expires_at' => now()->addDays(config('jwt.refresh_ttl_days')),
+            'user_agent' => $userAgent ? Str::limit($userAgent, 250, '') : null,
+            'ip' => $ip,
+        ]);
+
+        $ttl = config('jwt.ttl_minutes') * 60;
+
+        return [
+            'access_token' => $this->encode($user, $ttl),
+            'token_type' => 'Bearer',
+            'expires_in' => $ttl,
+            'refresh_token' => $plainRefresh,
+        ];
+    }
+
+    /** @return array<string,mixed>|null claims of a valid access token */
+    public function decode(string $token): ?array
+    {
+        try {
+            JWT::$leeway = config('jwt.leeway');
+            $claims = (array) JWT::decode($token, new Key($this->secret(), self::ALG));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return ($claims['iss'] ?? null) === config('jwt.issuer') && ($claims['typ'] ?? null) === 'access' ? $claims : null;
+    }
+
+    public function refresh(string $plainRefresh, ?string $userAgent = null, ?string $ip = null): array
+    {
+        $result = DB::transaction(function () use ($plainRefresh, $userAgent, $ip) {
+            $row = RefreshToken::query()->where('token_hash', hash('sha256', $plainRefresh))->lockForUpdate()->first();
+
+            if (! $row || $row->expires_at->isPast()) {
+                $this->fail('Session expired, please log in again.', 'refresh_invalid', 401);
+            }
+            if ($row->revoked_at) {
+                return ['reused_by' => $row->user_id]; // handled after commit, see class doc
+            }
+
+            $user = User::query()->find($row->user_id);
+            if (! $user || ! $user->isActive()) {
+                $this->fail('This account is not active.', 'account_inactive', 403);
+            }
+
+            $row->update(['revoked_at' => now()]);
+
+            return $this->issue($user, $userAgent, $ip);
+        });
+
+        if (isset($result['reused_by'])) {
+            $this->revokeAll((int) $result['reused_by']);
+            $this->fail('Session expired, please log in again.', 'refresh_reused', 401);
+        }
+
+        return $result;
+    }
+
+    public function revoke(string $plainRefresh): void
+    {
+        RefreshToken::query()->where('token_hash', hash('sha256', $plainRefresh))->whereNull('revoked_at')->update(['revoked_at' => now()]);
+    }
+
+    public function revokeAll(int $userId): void
+    {
+        RefreshToken::query()->where('user_id', $userId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+    }
+
+    private function encode(User $user, int $ttl): string
+    {
+        $now = time();
+
+        return JWT::encode([
+            'iss' => config('jwt.issuer'),
+            'sub' => $user->id,
+            'iat' => $now,
+            'nbf' => $now,
+            'exp' => $now + $ttl,
+            'jti' => (string) Str::uuid(),
+            'typ' => 'access',
+        ], $this->secret(), self::ALG);
+    }
+
+    private function secret(): string
+    {
+        $secret = (string) config('jwt.secret');
+        if (strlen($secret) < 32) {
+            throw new \RuntimeException('JWT_SECRET must be set and at least 32 characters long.');
+        }
+
+        return $secret;
+    }
+
+    /** Swap for the project's own domain exception if it has one. */
+    private function fail(string $message, string $code, int $status): never
+    {
+        throw new HttpResponseException(response()->json(['message' => __($message), 'code' => $code], $status));
+    }
+}
