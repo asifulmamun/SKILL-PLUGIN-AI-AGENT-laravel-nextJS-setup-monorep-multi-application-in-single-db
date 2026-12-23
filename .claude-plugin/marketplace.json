@@ -8,7 +8,9 @@
       "name": "asifulmamun-laravel-next-setup-monorep-single-db",
       "source": "./",
       "version": "2.9.1",
-      "description": "Laravel + Next.js project setup skills (10 skills)."
+      "description": "Laravel + Next.js project setup skills (10 skills).",
+      "homepage": "https://github.com/asifulmamun/SKILL-PLUGIN-AI-AGENT-laravel-nextJS-setup-monorep-multi-application-in-single-db",
+      "repository": "https://github.com/asifulmamun/SKILL-PLUGIN-AI-AGENT-laravel-nextJS-setup-monorep-multi-application-in-single-db"
     }
   ],
   "description": "Laravel + Next.js monorepo setup skills by Al Mamun."
