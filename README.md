@@ -1,6 +1,12 @@
 # asifulmamun-laravel-next-setup-monorep-single-db
 
 Repository: https://github.com/asifulmamun/SKILL-PLUGIN-AI-AGENT-laravel-nextJS-setup-monorep-multi-application-in-single-db
+<!-- version:start -->
+Version: **2.9.2**
+<!-- version:end -->
+
+> This README is for people. The skills never read it: each one is complete in
+> `skills/<name>/SKILL.md`, so this file can change without changing what Claude does.
 
 Claude Code plugin with skills to start and grow a pnpm monorepo of Laravel apps and Next.js
 frontends (static export or server build, optional PM2) on one database: Single layout (one Laravel app + one frontend) or Split/Multi (admin,
@@ -45,19 +51,23 @@ auto skills load by themselves when a prompt matches their description.
 
 ## Skills
 
-| Skill | Runs |
-|---|---|
-| `entry-skill` | auto: skill map and rules |
-| `agentic-setup` | manual (`/asifulmamun-laravel-next-setup-monorep-single-db:agentic-setup`): AGENTS.md, CLAUDE.md, docs, tasks, logs |
-| `project-refine` | manual: slim docs after setup |
-| `task-log-manage` | auto: tasks and logs |
-| `laravel-split-monorepo` | manual: layout, root scripts, ports, storage, frontend mode (static export or server), PM2 |
-| `laravel-spatie-permission` | auto: roles and permissions |
-| `laravel-jwt-refresh-auth` | auto: API JWT + refresh tokens + frontend client |
-| `laravel-staff-activity-log` | auto: staff audit log |
-| `nextjs-static-i18n-theme` | auto: cookie i18n, light/dark theme |
-| `nextjs-page-standard` | auto: every Next.js page/form: static export or server mode, title + meta (site name + tagline default, dynamic per page), API forms, speed rules; agentic-setup turns it into a project skill `frontend-pages` |
-| `security-check` | manual (`/asifulmamun-laravel-next-setup-monorep-single-db:security-check`): asks project/hosting/rate-limit setup first (rate limit off unless you choose on; clear message when a limit is hit), then reports; `fix` to apply standard fixes, `commit` to commit them |
+<!-- skills:start -->
+11 skills, version 2.9.2. Generated from each skill's header by `node scripts/update-readme.mjs`.
+
+| Skill | Runs | What it is | Use it for |
+|---|---|---|---|
+| `entry-skill` | auto (loads when a prompt matches) | Entry skill: decide which skills load in this project | Skill map and rules: project start, new or duplicate skills. |
+| `laravel-jwt-refresh-auth` | auto (loads when a prompt matches) | Laravel API JWT with rotating refresh tokens | Laravel API JWT login, rotating refresh tokens, frontend client. |
+| `laravel-spatie-permission` | auto (loads when a prompt matches) | Laravel + Spatie: config-driven roles and permissions | Laravel Spatie roles/permissions on admin guard; new admin feature. |
+| `laravel-staff-activity-log` | auto (loads when a prompt matches) | Staff-only activity log (own table) | Laravel activity_logs: staff/system audit, super admin only. |
+| `nextjs-page-standard` | auto (loads when a prompt matches) | Next.js page standard (every page, every form) | Next.js: rules for every new page/form: title+meta, API forms, speed. |
+| `nextjs-static-i18n-theme` | auto (loads when a prompt matches) | Cookie i18n + no-flash theme for a Next.js static export | Next.js static export: cookie i18n, light/dark theme, X-Locale. |
+| `task-log-manage` | auto (loads when a prompt matches) | Tasks and logs (single source of the rules) | Tasks, logs, md files: when starting or finishing work. |
+| `agentic-setup` | manual: `/asifulmamun-laravel-next-setup-monorep-single-db:agentic-setup` | Agentic project setup | Set up a new or existing repo for AI-assisted work: AGENTS.md (with a skills table any agent can read), CLAUDE.md, docs, skills, tasks and logs. Project start only. |
+| `laravel-split-monorepo` | manual: `/asifulmamun-laravel-next-setup-monorep-single-db:laravel-split-monorepo` | Laravel split monorepo (1..N Laravel apps + 1..N Next.js frontends, one database) | Set up or restructure a pnpm monorepo of 1..N Laravel apps and Next.js frontends (static export or server) on one database (ports, LAN, env, storage, PM2, docs). Project start or new app only. |
+| `project-refine` | manual: `/asifulmamun-laravel-next-setup-monorep-single-db:project-refine` | Project refine: one place for each rule, fewer tokens | Refine an already set-up project for low token use - remove md text that repeats a skill, point docs to skills and skills to docs, slim AGENTS.md/CLAUDE.md, sort skills, then report. Run manually after setup or when docs grow. |
+| `security-check` | manual: `/asifulmamun-laravel-next-setup-monorep-single-db:security-check` | Security check (manual only) | Manual security audit of a Laravel (+ Next.js) repo: report only; fixes only with `fix`. |
+<!-- skills:end -->
 
 ## security-check in short
 
@@ -87,6 +97,13 @@ for that mode:
   set in the browser, default `Site name | Tagline` always in the HTML.
 - **Server** (`next start`, PM2): clean dynamic paths and `generateMetadata` for SEO; ports and
   processes from `package.json > devServers.apps` via `ecosystem.config.cjs`.
+
+## Maintaining (adding or changing skills)
+
+Rules are in `AGENTS.md`. In short: edit `skills/<name>/`, add it to the entry-skill map, bump the
+version in `.claude-plugin/plugin.json` and `marketplace.json`, then run
+`node scripts/update-readme.mjs` (rebuilds the skills table above) and update the sections that
+describe the changed behaviour. `node scripts/update-readme.mjs --check` fails when README is behind.
 
 ## Checked with
 
