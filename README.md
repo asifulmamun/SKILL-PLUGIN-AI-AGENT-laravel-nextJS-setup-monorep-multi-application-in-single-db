@@ -1,5 +1,7 @@
 # asifulmamun-laravel-next-setup-monorep-single-db
 
+Repository: https://github.com/asifulmamun/SKILL-PLUGIN-AI-AGENT-laravel-nextJS-setup-monorep-multi-application-in-single-db
+
 Claude Code plugin with skills to start and grow a pnpm monorepo of Laravel apps and Next.js static
 frontends on one database: Single layout (one Laravel app + one frontend) or Split/Multi (admin,
 API, portals, several frontends). It covers root scripts and ports, localhost + LAN dev, local/S3/R2

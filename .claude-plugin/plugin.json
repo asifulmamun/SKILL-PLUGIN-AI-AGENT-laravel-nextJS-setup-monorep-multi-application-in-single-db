@@ -5,5 +5,7 @@
   "author": {
     "name": "Al Mamun"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "homepage": "https://github.com/asifulmamun/SKILL-PLUGIN-AI-AGENT-laravel-nextJS-setup-monorep-multi-application-in-single-db",
+  "repository": "https://github.com/asifulmamun/SKILL-PLUGIN-AI-AGENT-laravel-nextJS-setup-monorep-multi-application-in-single-db"
 }
