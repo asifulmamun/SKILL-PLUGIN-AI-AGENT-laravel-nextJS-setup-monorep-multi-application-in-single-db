@@ -20,6 +20,14 @@ README.md.
 6. `node scripts/update-readme.mjs --check` must pass before a commit.
 7. Test templates in a fresh project when code changed, and say in the commit what was run.
 
+## README.md: marketplace info, kept small
+- It is for people browsing the marketplace/GitHub. Skills and agents using the plugin never read
+  it (entry-skill says so); read it here only to update it.
+- Update it in the same commit as any skill change. Rewrite the affected lines in place; never add
+  a second section about the same thing; delete what is no longer true.
+- Keep it compact: under ~150 lines, short paragraphs, no copies of SKILL.md content (one line per
+  feature, details stay in the skill). The skills table is generated; don't edit it by hand.
+
 ## Never
 - Rename the plugin (`asifulmamun-laravel-next-setup-monorep-single-db`) or the marketplace: an
   installed copy would not update, a second copy would install instead.

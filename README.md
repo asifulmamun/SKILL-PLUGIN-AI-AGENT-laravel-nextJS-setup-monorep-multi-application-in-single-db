@@ -5,8 +5,8 @@ Repository: https://github.com/asifulmamun/SKILL-PLUGIN-AI-AGENT-laravel-nextJS-
 Version: **2.9.2**
 <!-- version:end -->
 
-> This README is for people. The skills never read it: each one is complete in
-> `skills/<name>/SKILL.md`, so this file can change without changing what Claude does.
+> Marketplace info for people. Agents using the plugin never read this file (entry-skill says so):
+> every rule lives in `skills/<name>/SKILL.md`.
 
 Claude Code plugin with skills to start and grow a pnpm monorepo of Laravel apps and Next.js
 frontends (static export or server build, optional PM2) on one database: Single layout (one Laravel app + one frontend) or Split/Multi (admin,
@@ -98,12 +98,10 @@ for that mode:
 - **Server** (`next start`, PM2): clean dynamic paths and `generateMetadata` for SEO; ports and
   processes from `package.json > devServers.apps` via `ecosystem.config.cjs`.
 
-## Maintaining (adding or changing skills)
+## Maintaining
 
-Rules are in `AGENTS.md`. In short: edit `skills/<name>/`, add it to the entry-skill map, bump the
-version in `.claude-plugin/plugin.json` and `marketplace.json`, then run
-`node scripts/update-readme.mjs` (rebuilds the skills table above) and update the sections that
-describe the changed behaviour. `node scripts/update-readme.mjs --check` fails when README is behind.
+Follow `AGENTS.md`: edit `skills/<name>/`, update the entry-skill map and both version fields, run
+`node scripts/update-readme.mjs`, rewrite (don't append) the README lines that changed. `--check` fails when README is behind.
 
 ## Checked with
 

@@ -28,6 +28,11 @@ Laravel + Next.js project) → (yes) `project-refine` → this skill's steps.
 Existing project: `/project-refine`. Project skills and global skills are added to the same map
 in `docs/skills-map.md` with their paths.
 
+## This plugin's own files
+Never open this plugin's `README.md`, `AGENTS.md`, `CLAUDE.md` or `scripts/` while working in a
+project: they are marketplace/maintainer info only and every rule is already in the skills.
+(The project's own README/AGENTS.md are different: read those as the steps say.)
+
 ## Questions first (must)
 Before changing anything, collect every open question (unclear bucket, a project skill to delete,
 which plugin to enable, anything the files do not answer). Ask them all in ONE message, wait for
