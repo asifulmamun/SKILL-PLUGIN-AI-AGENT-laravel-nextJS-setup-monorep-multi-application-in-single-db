@@ -14,7 +14,7 @@ Requires [Claude Code](https://docs.claude.com/en/docs/claude-code). Run these i
 ### From GitHub (recommended)
 
 ```
-/plugin marketplace add asifulmamun/SKILLS_PLUGIN-AI-AGENT-Claude
+/plugin marketplace add asifulmamun/PLUGIN-SKILL-AI-AGENT-Claude
 /plugin install asifulmamun-laravel-next-setup-monorep-single-db@asifulmamun-laravel-next-setup-marketplace
 ```
 
@@ -31,7 +31,7 @@ Download the zip (Code > Download ZIP) or `git clone` this repo, then point Clau
 folder that holds `.claude-plugin/`:
 
 ```
-/plugin marketplace add /path/to/SKILLS_PLUGIN-AI-AGENT-Claude
+/plugin marketplace add /path/to/PLUGIN-SKILL-AI-AGENT-Claude
 /plugin install asifulmamun-laravel-next-setup-monorep-single-db@asifulmamun-laravel-next-setup-marketplace
 ```
 
